@@ -1,0 +1,50 @@
+%% 4.1 启动流程
+sequenceDiagram
+    participant M as main.py
+    participant S as Storage
+    participant T as TrayIcon
+    participant A as AlarmEngine
+    participant N as NotificationPopup
+    participant W as MainWindow
+
+    M->>S: init_db()
+    S-->>M: 表已就绪
+    M->>S: 预置/读取 settings
+    M->>N: 创建 NotificationPopup(root, engine, getters)
+    M->>A: start(notifier=N)
+    A->>A: 启动后台轮询线程
+    M->>T: run(on_show=W.show, on_exit=M.shutdown)
+    M->>W: show()
+    W->>S: get_events_in_range(本月起止)
+    S-->>W: events
+    W->>W: MonthCalendar.render + 高亮有事件的日期
+
+%% 4.2 一次闹钟触发流程
+sequenceDiagram
+    participant L as AlarmEngine._run_loop
+    participant R as Recurrence
+    participant S as Storage
+    participant N as NotificationPopup
+    participant U as 用户
+
+    loop 每 poll_interval 秒
+        L->>S: get_all_events()（仅 enabled）
+        loop 每个事件
+            L->>R: next_trigger(event, now)
+            R-->>L: 下次触发时间 或 None
+            alt 触发时间 <= now 且不在 snooze 队列
+                L->>N: fire(event)
+                N->>N: _play_sound()（winsound 播放 wav）
+                N->>U: 置顶弹窗（标题 / 时间 / 备注）
+                alt 用户点击「知道了」
+                    U->>N: dismiss
+                    N->>L: dismiss(event)
+                    L->>S: update last_run（可选）
+                else 用户点击「稍后再提醒」
+                    U->>N: snooze
+                    N->>L: snooze(event)
+                    L->>L: _snooze[id] = now + remind_later_min
+                end
+            end
+        end
+    end

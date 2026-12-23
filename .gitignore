@@ -1,0 +1,14 @@
+# 生成物与缓存（不纳入源码历史）
+__pycache__/
+*.py[cod]
+.pytest_cache/
+build/
+dist/
+*.log
+*.rar
+*.exe
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.tmp

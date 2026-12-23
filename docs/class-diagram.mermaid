@@ -1,0 +1,95 @@
+classDiagram
+    class Event {
+        +int id
+        +str title
+        +date date
+        +time time
+        +str note
+        +str recurrence
+        +int advance_minutes
+        +bool enabled
+        +datetime last_run
+        +event_datetime() datetime
+        +trigger_datetime() datetime
+    }
+    class Storage {
+        +str db_path
+        +init_db() None
+        +add_event(e: Event) int
+        +update_event(e: Event) None
+        +delete_event(id: int) None
+        +get_event(id: int) Event
+        +get_all_events() List~Event~
+        +get_events_in_range(start: date, end: date) List~Event~
+        +get_setting(key: str, default: str) str
+        +set_setting(key: str, value: str) None
+        +export_json(path: str) None
+        +import_json(path: str) None
+    }
+    class Recurrence {
+        +next_occurrence(e: Event, after: datetime) datetime
+        +next_trigger(e: Event, after: datetime) datetime
+    }
+    class NotifierProtocol {
+        <<interface>>
+        +fire(event: Event) None
+    }
+    class AlarmEngine {
+        -Thread _thread
+        -bool _running
+        -dict _snooze
+        +int poll_interval
+        +start() None
+        +stop() None
+        +_run_loop() None
+        +_due_now(now: datetime) List~Event~
+        +snooze(event: Event) None
+        +dismiss(event: Event) None
+        +next_due_map() Dict~int, datetime~
+    }
+    class NotificationPopup {
+        +fire(event: Event) None
+        -_play_sound() None
+        -_on_dismiss(event: Event) None
+        -_on_snooze(event: Event) None
+    }
+    class TrayIcon {
+        -Icon _icon
+        -Thread _thread
+        +run() None
+        +stop() None
+        +update_tooltip(text: str) None
+    }
+    class MainWindow {
+        +show() None
+        +hide() None
+        +refresh() None
+        -_on_new() None
+        -_on_day_selected(d: date) None
+    }
+    class MonthCalendar {
+        +render(month: date) None
+        +highlight(dates: Set~date~) None
+        +on_day_click(cb: Callable) None
+        +on_day_double_click(cb: Callable) None
+    }
+    class EventDialog {
+        +__init__(parent, event: Event|None) None
+        +show() Event|None
+    }
+    class SettingsDialog {
+        +show() None
+    }
+
+    AlarmEngine --> Storage : uses
+    AlarmEngine --> Recurrence : uses
+    AlarmEngine --> NotifierProtocol : notifies
+    NotificationPopup ..|> NotifierProtocol : implements
+    NotificationPopup --> AlarmEngine : snooze / dismiss
+    MainWindow --> Storage : reads
+    MainWindow --> MonthCalendar : contains
+    MainWindow --> EventDialog : opens
+    MainWindow --> SettingsDialog : opens
+    MainWindow --> AlarmEngine : refresh
+    TrayIcon ..> MainWindow : on_show / on_exit
+    Storage --> Event : maps rows
